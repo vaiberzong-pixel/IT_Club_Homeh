@@ -27,7 +27,7 @@ button{border:0;background:var(--lime);color:#11180e;font-weight:900;padding:16p
 footer{border-top:1px solid var(--line);padding:25px max(5vw,20px);color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:20px}
 @media(max-width:700px){nav{display:none}.hero{grid-template-columns:1fr;padding-top:22px}.hero-card{min-height:210px}form{grid-template-columns:1fr}.wide{grid-column:auto}.checks{grid-template-columns:repeat(2,minmax(0,1fr))}.form-top,.submit-row{flex-direction:column}.submit-row button{width:100%}footer{flex-direction:column}}
 .gate{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:10;padding:20px}
-.gate .card{max-width:440px;width:100%;border:1px solid var(--line);background:var(--panel);border-radius:24px;padding:30px;display:grid;gap:16px}
+.gate .card{max-width:440px;width:100%;border:1px solid var(--line);background:var(--panel);border-radius:24px;padding:30px;display:grid;grid-template-columns:1fr;gap:16px}
 .gate h2{font-size:30px;margin:6px 0 0}.gate p{margin:0;font-size:14px}.err{color:#ff6b6b;font-size:13px;min-height:16px}
 .who{display:flex;align-items:center;gap:10px}.ghost{background:transparent;border:1px solid var(--line);color:var(--text);padding:8px 12px;font-size:12px;border-radius:99px}
 .timer{font-size:46px;font-weight:900;text-align:center;color:var(--lime);letter-spacing:.06em;font-variant-numeric:tabular-nums}.timer.low{color:#ff6b6b}
