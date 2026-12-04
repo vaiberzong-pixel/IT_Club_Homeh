@@ -39,6 +39,7 @@ footer{border-top:1px solid var(--line);padding:25px max(5vw,20px);color:var(--m
 .del{background:#2a1414;color:#ff9c9c;border:1px solid #5a2a2a;padding:7px 12px;font-size:12px;border-radius:10px}
 .modebox{font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-bottom:16px;line-height:1.5}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <body>
 <div class="gate" id="gate"><form class="card" id="gateForm">
@@ -54,6 +55,7 @@ footer{border-top:1px solid var(--line);padding:25px max(5vw,20px);color:var(--m
 <h2>Админ пароль</h2>
 <p>Доступ только для организатора кружка. У тебя <b>2 минуты</b> на ввод пароля.</p>
 <div class="timer" id="timer">02:00</div>
+<div class="field"><label for="passEmail">Email админа</label><input id="passEmail" type="email" autocomplete="username" required></div>
 <div class="field"><label for="passIn">Админ-пароль</label><input id="passIn" type="password" autocomplete="current-password" required></div>
 <button type="submit">Открыть панель ↗</button><button type="button" class="ghost" id="passBack" style="padding:12px">← Назад</button><div class="err" id="passErr"></div>
 </form></div>
@@ -101,15 +103,19 @@ footer{border-top:1px solid var(--line);padding:25px max(5vw,20px);color:var(--m
 (()=>{
 const ADMIN='CdDd',$=id=>document.getElementById(id);
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let tInt=null,tEnd=0,adminOk=false,fails=0,lockUntil=0,user=null,db=null,uid='local-'+Math.random().toString(36).slice(2,9),mem=[];
-const ready=(async()=>{try{if(!(window.claude&&claude.use))return;
- const wait=p=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),4000))]);
- db=await wait(claude.use('db'));const u=await wait(claude.use('user'));if(db&&u){uid=await u.id()}}catch(e){db=null}})();
-const lsGet=()=>{try{return JSON.parse(localStorage.getItem('itclub-apps')||'[]')}catch(e){return mem}};
-const lsSet=a=>{mem=a;try{localStorage.setItem('itclub-apps',JSON.stringify(a))}catch(e){}};
-async function saveApp(r){await ready;r.id=uid;if(db){await db.doc('applications/'+uid).set(r);return 'shared'}r.id=uid+'-'+Date.now();lsSet(lsGet().concat([r]));return 'local'}
-async function loadApps(){await ready;let a;if(db){const s=await db.collection('applications').get();a=s.docs.map(d=>d.data())}else a=lsGet();return a.sort((x,y)=>(y.createdAt||0)-(x.createdAt||0))}
-async function delApp(id){await ready;if(db)await db.doc('applications/'+id).delete();else lsSet(lsGet().filter(a=>a.id!==id))}
+let tInt=null,tEnd=0,adminOk=false,fails=0,lockUntil=0,user=null;
+const SB_URL='https://wiwbwhjmwxnlytknmbpm.supabase.co',SB_KEY='sb_publishable_XD8gsUsxJTklk2PiQOKj4Q_GOGUD53A';
+let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}})}catch(e){}
+async function saveApp(r){
+ const {error}=await sb.from('applications').insert({first_name:r.first,last_name:r.last,grade:r.grade,contact:r.contact,telegram:r.telegram||null,languages:r.languages,other:r.other||null,level:r.level,goal:r.goal||null});
+ if(error)throw error;return 'shared'}
+async function loadApps(){
+ const {data,error}=await sb.from('applications').select('*').order('created_at',{ascending:false});
+ if(error)throw error;
+ return data.map(d=>({id:d.id,first:d.first_name,last:d.last_name,grade:d.grade,contact:d.contact,telegram:d.telegram,languages:d.languages,other:d.other,level:d.level,goal:d.goal,createdAt:Date.parse(d.created_at)}))}
+async function delApp(id){
+ const {data,error}=await sb.from('applications').delete().eq('id',id).select();
+ if(error)throw error;if(!data.length)throw new Error('not deleted')}
 
 function enter(){
  $('gate').style.display='none';$('logout').style.display='';
@@ -120,7 +126,7 @@ function enter(){
 $('gateForm').onsubmit=e=>{e.preventDefault();const n=$('regName').value.trim(),g=$('regGrade').value;
  if(!n||!g){$('gateErr').textContent='Заполни имя и класс';return}
  user={name:n,grade:g};try{localStorage.setItem('itclub-user',JSON.stringify(user))}catch(e){}enter()};
-$('logout').onclick=()=>{user=null;stopTimer();adminOk=false;$('passGate').style.display='none';try{localStorage.removeItem('itclub-user')}catch(e){}
+$('logout').onclick=()=>{user=null;stopTimer();adminOk=false;if(sb)sb.auth.signOut();$('passGate').style.display='none';try{localStorage.removeItem('itclub-user')}catch(e){}
  $('regName').value='';$('regGrade').value='';$('gate').style.display='grid';$('logout').style.display='none';$('success').style.display='none';$('tagTop').textContent='НАБОР · 5–11 КЛАССЫ'};
 try{const u=JSON.parse(localStorage.getItem('itclub-user')||'null');if(u&&u.name&&u.grade){user=u;enter()}}catch(e){}
 
@@ -135,7 +141,7 @@ $('application').addEventListener('submit',async e=>{e.preventDefault();
 
 async function renderAdmin(){
  const box=$('adminList');box.innerHTML='<p>Загрузка…</p>';
- await ready;$('modebox').textContent=db?'Режим: общая база. Здесь все заявки, отправленные через эту страницу.':'Режим: локальный. Видны только заявки, отправленные с этого устройства и браузера.';
+ $('modebox').textContent='Режим: общая база Supabase. Здесь все заявки, отправленные через эту страницу.';
  let a=[];try{a=await loadApps()}catch(e){box.innerHTML='<p>Нет доступа к заявкам.</p>';return}
  $('cnt').textContent=a.length;
  if(!a.length){box.innerHTML='<p>Пока заявок нет.</p>';return}
@@ -145,13 +151,12 @@ async function renderAdmin(){
 $('refresh').onclick=renderAdmin;
 $('adminList').onclick=async e=>{const b=e.target.closest('.del');if(!b||!confirm('Удалить эту заявку?'))return;try{await delApp(b.dataset.id)}catch(err){alert('Не удалось удалить')}renderAdmin()};
 
-const SALT='itclub-v2',PASS_HASH='d0b9eef61727cb1c1c7192bacd95c7b4d99d4cdbfa4c09533a23124110274bf0';
-async function sha(t){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 $('passForm').onsubmit=async e=>{e.preventDefault();const er=$('passErr'),now=Date.now();
  if(now<lockUntil){er.textContent='Слишком много попыток. Подожди '+Math.ceil((lockUntil-now)/1000)+' сек.';return}
- if(!(window.crypto&&crypto.subtle)){er.textContent='Открой сайт по адресу с https://, иначе пароль проверить нельзя.';return}
- if(await sha(SALT+$('passIn').value)===PASS_HASH){stopTimer();adminOk=true;fails=0;er.textContent='';$('passIn').value='';$('passGate').style.display='none';enter()}
- else{fails++;$('passIn').value='';er.textContent='Неверный пароль';if(fails>=5){lockUntil=Date.now()+30000;fails=0}}};
+ if(!sb){er.textContent='Не удалось подключиться к базе.';return}
+ const {error:authErr}=await sb.auth.signInWithPassword({email:$('passEmail').value.trim(),password:$('passIn').value});
+ if(!authErr){stopTimer();adminOk=true;fails=0;er.textContent='';$('passIn').value='';$('passGate').style.display='none';enter()}
+ else{fails++;$('passIn').value='';er.textContent='Неверный email или пароль';if(fails>=5){lockUntil=Date.now()+30000;fails=0}}};
 function startTimer(){clearInterval(tInt);tEnd=Date.now()+120000;tick();tInt=setInterval(tick,250)}
 function stopTimer(){clearInterval(tInt);tInt=null}
 function tick(){const s=Math.max(0,Math.ceil((tEnd-Date.now())/1000)),t=$('timer');
